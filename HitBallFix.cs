@@ -1,7 +1,3 @@
-// HitBallFix - UNTESTED (written without a compiler).
-// If the game wrongly treats you as a spectator, canHitSoccer() returns false for your player.
-// This forces it to true for YOUR player only, and logs what the game thought (useful for the owner).
-// Adds a "Hit Ball Fix" toggle in the GorillaLib menu.
 using HarmonyLib;
 using Il2Cpp;
 using MelonLoader;
@@ -16,7 +12,7 @@ namespace HitBallFix
     public class Core : MelonMod
     {
         public static bool On = true;
-        public static bool LastResult = true;     // used to log only when the answer changes
+        public static bool LastResult = true;
         ModPage _page;
 
         public override void OnUpdate()
@@ -32,15 +28,12 @@ namespace HitBallFix
     {
         static void Postfix(Match3V3PlayerControl __instance, ref bool __result)
         {
-            if (!__instance.isLocalPlayer) return;           // only ever touches your own player
+            if (!__instance.isLocalPlayer) return;
 
-            if (__result != Core.LastResult)                 // log only when the game's answer changes
+            if (__result != Core.LastResult)
             {
                 Core.LastResult = __result;
                 MelonLogger.Msg($"canHitSoccer (game said) = {__result}, team = {__instance.team}");
             }
 
-            if (Core.On && !__result) __result = true;
-        }
-    }
-}
+            if (Core.On && !__result)
