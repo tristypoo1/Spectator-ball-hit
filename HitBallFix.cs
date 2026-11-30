@@ -36,4 +36,7 @@ namespace HitBallFix
                 MelonLogger.Msg($"canHitSoccer (game said) = {__result}, team = {__instance.team}");
             }
 
-            if (Core.On && !__result)
+            if (Core.On && !__result) __result = true;
+        }
+    }
+}
