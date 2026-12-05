@@ -1,1 +1,18 @@
-
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MelonLoader"><HintPath>libs\MelonLoader.dll</HintPath></Reference>
+    <Reference Include="GorillaLib"><HintPath>libs\GorillaLib.dll</HintPath></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>libs\Assembly-CSharp.dll</HintPath></Reference>
+    <Reference Include="Il2CppMirror"><HintPath>libs\Il2CppMirror.dll</HintPath></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>libs\Il2Cppmscorlib.dll</HintPath></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>libs\Il2CppInterop.Runtime.dll</HintPath></Reference>
+    <Reference Include="UnityEngine"><HintPath>libs\UnityEngine.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>libs\UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>libs\UnityEngine.PhysicsModule.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
