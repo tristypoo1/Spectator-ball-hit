@@ -3,7 +3,7 @@ using MelonLoader;
 using UnityEngine;
 using GorillaLib;
 
-[assembly: MelonInfo(typeof(BallGrab.Core), "BallGrab", "0.2.0", "you")]
+[assembly: MelonInfo(typeof(BallGrab.Core), "BallGrab", "0.3.0", "you")]
 
 namespace BallGrab
 {
@@ -12,8 +12,8 @@ namespace BallGrab
         Match3V3SoccerBall _ball;
         Match3V3PlayerControl _me;
         float _next;
-        float _gkNext;
-        bool _gkLogged;
+        float _diagNext;
+        string _lastDiag = "";
         bool _holding;
         Vector3 _lastHand;
         Vector3 _handVel;
@@ -25,27 +25,7 @@ namespace BallGrab
 
         public override void OnLateUpdate()
         {
-            // Make sure the game's own goalkeeper mode is on (checked every 2 seconds)
-            if (Time.unscaledTime >= _gkNext)
-            {
-                _gkNext = Time.unscaledTime + 2f;
-                if (!_gkLogged)
-                {
-                    _gkLogged = true;
-                    MelonLogger.Msg("BallGrab: goalkeeper setting is " + GlobalConfig.s_isGoalkeeperOn);
-                }
-                if (!GlobalConfig.s_isGoalkeeperOn)
-                {
-                    GlobalConfig.s_isGoalkeeperOn = true;
-                    MelonLogger.Msg("BallGrab: goalkeeper mode was off, turned it on");
-                }
-            }
-
-            var ctrl = Controllers.Right;
-            var hand = Player.RightHand;
-            if (ctrl == null || !ctrl.IsValid || hand == null) return;
-
-            // Look for the ball and your player only every 2 seconds
+            // Find the ball and your player only every 2 seconds
             if ((_ball == null || _me == null) && Time.unscaledTime >= _next)
             {
                 _next = Time.unscaledTime + 2f;
@@ -58,6 +38,25 @@ namespace BallGrab
                     }
                 }
             }
+
+            // Diagnostics for the owner: logs one line each time something changes
+            if (_ball != null && _me != null && Time.unscaledTime >= _diagNext)
+            {
+                _diagNext = Time.unscaledTime + 1f;
+                string diag = "team=" + _me.team
+                    + " goalkeeperSetting=" + GlobalConfig.s_isGoalkeeperOn
+                    + " ballHeldByGoalkeeper=" + _ball.holdByGoalKeeper
+                    + " lastTouchTeam=" + _ball.NetworklastTouchTeam;
+                if (diag != _lastDiag)
+                {
+                    _lastDiag = diag;
+                    MelonLogger.Msg("BallGrab diag: " + diag);
+                }
+            }
+
+            var ctrl = Controllers.Right;
+            var hand = Player.RightHand;
+            if (ctrl == null || !ctrl.IsValid || hand == null) return;
             if (_ball == null || _me == null) return;
 
             Vector3 handPos = hand.position;
