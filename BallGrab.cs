@@ -3,94 +3,90 @@ using MelonLoader;
 using UnityEngine;
 using GorillaLib;
 
-[assembly: MelonInfo(typeof(BallGrab.Core), "BallGrab", "0.3.0", "you")]
+[assembly: MelonInfo(typeof(BallGrab.Core), "BallGrab", "0.4.0", "you")]
 
 namespace BallGrab
 {
     public class Core : MelonMod
     {
-        Match3V3SoccerBall _ball;
-        Match3V3PlayerControl _me;
+        const float GrabRange = 1.0f;       // metres from your hand to the ball
+
+        PenaltyBallControl _ball;
         float _next;
-        float _diagNext;
-        string _lastDiag = "";
         bool _holding;
-        Vector3 _lastHand;
-        Vector3 _handVel;
+        bool _rightHeld;
+        Vector3 _lastR, _lastL, _velR, _velL;
 
         public override void OnInitializeMelon()
         {
-            MelonLogger.Msg("BallGrab loaded");
+            MelonLogger.Msg("BallGrab loaded (penalty mode)");
+        }
+
+        static void Track(Transform hand, ref Vector3 last, ref Vector3 vel, float dt)
+        {
+            if (hand == null) return;
+            Vector3 p = hand.position;
+            vel = Vector3.Lerp(vel, (p - last) / dt, 0.5f);
+            last = p;
+        }
+
+        static bool Gripping(ControllerHandle c)
+        {
+            return c != null && c.IsValid && c.GripPressed;
         }
 
         public override void OnLateUpdate()
         {
-            // Find the ball and your player only every 2 seconds
-            if ((_ball == null || _me == null) && Time.unscaledTime >= _next)
+            // Look for the penalty ball only every 2 seconds
+            if (_ball == null)
             {
+                _holding = false;
+                if (Time.unscaledTime < _next) return;
                 _next = Time.unscaledTime + 2f;
-                if (_ball == null) _ball = UnityEngine.Object.FindObjectOfType<Match3V3SoccerBall>();
-                if (_me == null)
-                {
-                    foreach (var p in UnityEngine.Object.FindObjectsOfType<Match3V3PlayerControl>())
-                    {
-                        if (p.isLocalPlayer) { _me = p; break; }
-                    }
-                }
+                _ball = UnityEngine.Object.FindObjectOfType<PenaltyBallControl>();
+                if (_ball == null) return;
+                MelonLogger.Msg("BallGrab: found penalty ball");
             }
 
-            // Diagnostics for the owner: logs one line each time something changes
-            if (_ball != null && _me != null && Time.unscaledTime >= _diagNext)
-            {
-                _diagNext = Time.unscaledTime + 1f;
-                string diag = "team=" + _me.team
-                    + " goalkeeperSetting=" + GlobalConfig.s_isGoalkeeperOn
-                    + " ballHeldByGoalkeeper=" + _ball.holdByGoalKeeper
-                    + " lastTouchTeam=" + _ball.NetworklastTouchTeam;
-                if (diag != _lastDiag)
-                {
-                    _lastDiag = diag;
-                    MelonLogger.Msg("BallGrab diag: " + diag);
-                }
-            }
-
-            var ctrl = Controllers.Right;
-            var hand = Player.RightHand;
-            if (ctrl == null || !ctrl.IsValid || hand == null) return;
-            if (_ball == null || _me == null) return;
-
-            Vector3 handPos = hand.position;
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
-            _handVel = Vector3.Lerp(_handVel, (handPos - _lastHand) / dt, 0.5f);
-            _lastHand = handPos;
+            Transform rh = Player.RightHand;
+            Transform lh = Player.LeftHand;
+            Track(rh, ref _lastR, ref _velR, dt);
+            Track(lh, ref _lastL, ref _velL, dt);
 
-            bool grip = ctrl.GripPressed;
+            bool gripR = Gripping(Controllers.Right);
+            bool gripL = Gripping(Controllers.Left);
+            var rb = _ball.m_rigidbody;
 
-            if (grip && !_holding)
+            if (!_holding)
             {
-                if ((_ball.transform.position - handPos).sqrMagnitude < 1.2f * 1.2f)
+                Vector3 bp = _ball.transform.position;
+                float r2 = GrabRange * GrabRange;
+                bool useRight = gripR && rh != null && (bp - rh.position).sqrMagnitude < r2;
+                bool useLeft = !useRight && gripL && lh != null && (bp - lh.position).sqrMagnitude < r2;
+                if (useRight || useLeft)
                 {
                     _holding = true;
-                    var rb = _ball.m_rigidbody;
-                    if (rb != null) rb.isKinematic = true;
-                    MelonLogger.Msg("BallGrab: grabbed");
+                    _rightHeld = useRight;
+                    if (rb != null) { rb.velocity = Vector3.zero; rb.isKinematic = true; }
+                    MelonLogger.Msg("BallGrab: grabbed with " + (useRight ? "right" : "left") + " hand");
                 }
+                return;
             }
 
-            if (_holding)
+            Transform h = _rightHeld ? rh : lh;
+            bool grip = _rightHeld ? gripR : gripL;
+
+            if (h != null && grip)
             {
-                if (grip)
-                {
-                    _ball.transform.position = handPos;
-                }
-                else
-                {
-                    _holding = false;
-                    var rb = _ball.m_rigidbody;
-                    if (rb != null) { rb.isKinematic = false; rb.velocity = _handVel; }
-                    _ball.ClientHitBall(_ball.transform.position, handPos, _handVel, _me, true);
-                    MelonLogger.Msg("BallGrab: thrown, speed = " + _handVel.magnitude);
-                }
+                _ball.transform.position = h.position;
+            }
+            else
+            {
+                _holding = false;
+                Vector3 vel = _rightHeld ? _velR : _velL;
+                if (rb != null) { rb.isKinematic = false; rb.velocity = vel; }
+                MelonLogger.Msg("BallGrab: thrown, speed = " + vel.magnitude);
             }
         }
     }
